@@ -14,21 +14,24 @@ import * as challengeUtils from '../lib/challengeUtils'
 export function servePublicFiles () {
   return ({ params, query }: Request, res: Response, next: NextFunction) => {
     const file = params.file
+    const sanitizedFile = security.cutOffPoisonNullByte(file)
 
     if (!file.includes('/')) {
-      verify(file, res, next)
+      verify(file, sanitizedFile, res, next)
     } else {
       res.status(403)
       next(new Error('File names cannot contain forward slashes!'))
     }
   }
 
-  function verify (file: string, res: Response, next: NextFunction) {
+  function verify (originalFile: string, file: string, res: Response, next: NextFunction) {
     if (file && (endsWithAllowlistedFileType(file) || (file === 'incident-support.kdbx'))) {
-      file = security.cutOffPoisonNullByte(file)
+      const hasNullByteBypass = originalFile !== file
 
       challengeUtils.solveIf(challenges.directoryListingChallenge, () => { return file.toLowerCase() === 'acquisitions.md' })
-      verifySuccessfulPoisonNullByteExploit(file)
+      if (hasNullByteBypass) {
+        verifySuccessfulPoisonNullByteExploit(file)
+      }
 
       res.sendFile(path.resolve('ftp/', file))
     } else {
