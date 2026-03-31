@@ -34,9 +34,9 @@ export function resetPassword () {
       }).then((data: SecurityAnswerModel | null) => {
         if ((data != null) && security.hmac(answer) === data.answer) {
           UserModel.findByPk(data.UserId).then((user: UserModel | null) => {
-            user?.update({ password: newPassword }).then((user: UserModel) => {
+            user?.update({ password: newPassword }).then((user: UserModel) => { // vuln-code-snippet vuln-line resetPasswordJimChallenge
               verifySecurityAnswerChallenges(user, answer)
-              res.json({ user })
+              res.json({ user: { id: user.id, email: user.email } })
             }).catch((error: unknown) => {
               next(error)
             })
