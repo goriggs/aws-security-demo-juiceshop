@@ -574,6 +574,20 @@ restoreOverwrittenFilesWithOriginals().then(() => {
         return context.continue
       })
     }
+    // filter complaints to only show the authenticated user's own complaints (admin sees all)
+    if (name === 'Complaint') {
+      resource.list.fetch.after((req: Request, res: Response, context: { instance: any[], continue: any }) => {
+        const token = utils.jwtFrom(req)
+        const decodedToken = token && security.verify(token) && security.decode(token)
+        if (decodedToken?.data?.role === 'admin') {
+          return context.continue
+        }
+        const userId = decodedToken?.data?.id
+        context.instance = context.instance.filter((complaint: any) => complaint.UserId === userId)
+        return context.continue
+      })
+    }
+
 
     // fix the api difference between finale (fka epilogue) and previously used sequlize-restful
     resource.all.send.before((req: Request, res: Response, context: { instance: { status: string, data: any }, continue: any }) => {
