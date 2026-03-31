@@ -51,10 +51,44 @@ export const cutOffPoisonNullByte = (str: string) => {
   return str
 }
 
-export const isAuthorized = () => expressJwt(({ secret: publicKey }) as any)
+const tokenUsesNoneAlg = (rawToken: string): boolean => {
+  try {
+    const segments = rawToken.split('.')
+    if (segments.length < 2) return false
+    const decodedHeader = JSON.parse(Buffer.from(segments[0], 'base64').toString())
+    if (typeof decodedHeader.alg === 'string' && decodedHeader.alg.toLowerCase() === 'none') {
+      return true
+    }
+    return false
+  } catch {
+    return false
+  }
+}
+
+const rejectUnsignedTokens = (req: Request, res: Response, next: NextFunction) => {
+  const authorizationHeader = req.headers?.authorization
+  if (authorizationHeader) {
+    const bearerToken = authorizationHeader.replace(/^Bearer\s+/i, '')
+    if (bearerToken && tokenUsesNoneAlg(bearerToken)) {
+      res.status(401).json({ error: 'Unsigned token rejected' })
+      return
+    }
+  }
+  next()
+}
+
+export const isAuthorized = () => {
+  const jwtMiddleware = expressJwt(({ secret: publicKey }) as any)
+  return (req: Request, res: Response, next: NextFunction) => {
+    rejectUnsignedTokens(req, res, (err?: any) => { if (err) return next(err); jwtMiddleware(req, res, next) })
+  }
+}
 export const denyAll = () => expressJwt({ secret: '' + Math.random() } as any)
 export const authorize = (user = {}) => jwt.sign(user, privateKey, { expiresIn: '6h', algorithm: 'RS256' })
-export const verify = (token: string) => token ? (jws.verify as ((token: string, secret: string) => boolean))(token, publicKey) : false
+export const verify = (token: string) => {
+  if (!token || tokenUsesNoneAlg(token)) return false
+  return (jws.verify as ((token: string, secret: string) => boolean))(token, publicKey)
+}
 export const decode = (token: string) => { return jws.decode(token)?.payload }
 
 export const sanitizeHtml = (html: string) => sanitizeHtmlLib(html)
@@ -188,7 +222,11 @@ export const appendUserId = () => {
 export const updateAuthenticatedUsers = () => (req: Request, res: Response, next: NextFunction) => {
   const token = req.cookies.token || utils.jwtFrom(req)
   if (token) {
-    jwt.verify(token, publicKey, (err: Error | null, decoded: any) => {
+    if (tokenUsesNoneAlg(token)) {
+      next()
+      return
+    }
+    jwt.verify(token, publicKey, { algorithms: ['RS256'] } as any, (err: Error | null, decoded: any) => {
       if (err === null) {
         if (authenticatedUsers.get(token) === undefined) {
           authenticatedUsers.put(token, decoded)
