@@ -510,6 +510,35 @@ restoreOverwrittenFilesWithOriginals().then(() => {
     } // vuln-code-snippet neutral-line registerAdminChallenge
     // vuln-code-snippet end registerAdminChallenge
 
+    // Authorization check: Ensure users can only access their own feedback (IDOR protection)
+    if (name === 'Feedback') {
+      resource.read.send.before((req: Request, res: Response, context: { instance: { UserId: number | null }, continue: any }) => {
+        const token = utils.jwtFrom(req)
+        if (token) {
+          const decodedToken = security.verify(token) && security.decode(token)
+          const loggedInUserId = decodedToken?.data?.id
+          const isAdmin = decodedToken?.data?.role === security.roles.admin
+          if (!isAdmin && context.instance.UserId !== loggedInUserId) {
+            res.status(403).json({ error: 'Forbidden' })
+            return
+          }
+        }
+        return context.continue
+      })
+      resource.list.fetch.after((req: Request, res: Response, context: { instance: any[], continue: any }) => {
+        const token = utils.jwtFrom(req)
+        if (token) {
+          const decodedToken = security.verify(token) && security.decode(token)
+          const loggedInUserId = decodedToken?.data?.id
+          const isAdmin = decodedToken?.data?.role === security.roles.admin
+          if (!isAdmin) {
+            context.instance = context.instance.filter((feedback: any) => feedback.UserId === loggedInUserId)
+          }
+        }
+        return context.continue
+      })
+    }
+
     // translate challenge descriptions on-the-fly
     if (name === 'Challenge') {
       resource.list.fetch.after((req: Request, res: Response, context: { instance: string | any[], continue: any }) => {
