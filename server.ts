@@ -414,6 +414,14 @@ restoreOverwrittenFilesWithOriginals().then(() => {
   app.post('/api/Users', verify.registerAdminChallenge())
   app.post('/api/Users', verify.passwordRepeatChallenge()) // vuln-code-snippet hide-end
   app.post('/api/Users', verify.emptyUserRegistration())
+  /* Strip sensitive fields from registration request to prevent mass assignment attacks */
+  app.post('/api/Users', (req: Request, res: Response, next: NextFunction) => {
+    delete req.body.role
+    delete req.body.isActive
+    delete req.body.deluxeToken
+    delete req.body.totpSecret
+    next()
+  })
   /* Unauthorized users are not allowed to access B2B API */
   app.use('/b2b/v2', security.isAuthorized())
   /* Check if the quantity is available in stock and limit per user not exceeded, then add item to basket */
