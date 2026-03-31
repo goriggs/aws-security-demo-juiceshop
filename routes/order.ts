@@ -99,8 +99,9 @@ export function placeOrder () {
               totalPoints += itemBonus
             }
           })
+          const rawDiscount = calculateApplicableDiscount(basket, req) ?? 0
+          const discount = Math.min(Math.max(rawDiscount, 0), 100)
           doc.moveDown()
-          const discount = calculateApplicableDiscount(basket, req) ?? 0
           let discountAmount = '0'
           if (discount > 0) {
             discountAmount = (totalPrice * (discount / 100)).toFixed(2)
@@ -122,6 +123,7 @@ export function placeOrder () {
             }
           }
           const deliveryAmount = security.isDeluxe(req) ? deliveryMethod.deluxePrice : deliveryMethod.price
+          totalPrice = Math.max(totalPrice, 0)
           totalPrice += deliveryAmount
           doc.text(`${req.__('Delivery Price')}: ${deliveryAmount.toFixed(2)}¤`)
           doc.moveDown()
