@@ -187,9 +187,16 @@ function calculateApplicableDiscount (basket: BasketModel, req: Request) {
     const couponDate = Number(couponData[1])
     const campaign = campaigns[couponCode as keyof typeof campaigns]
 
-    if (campaign && couponDate == campaign.validOn) { // eslint-disable-line eqeqeq
-      challengeUtils.solveIf(challenges.manipulateClockChallenge, () => { return campaign.validOn < new Date().getTime() })
-      return campaign.discount
+    if (campaign && couponDate === campaign.validOn) {
+      const nowMs = Date.now()
+      const oneDayMs = 24 * 60 * 60 * 1000
+      const isCampaignExpired = nowMs >= (campaign.validOn + oneDayMs)
+      const isCampaignNotYetActive = nowMs < campaign.validOn
+      challengeUtils.solveIf(challenges.manipulateClockChallenge, () => { return campaign.validOn < nowMs })
+
+      if (!isCampaignExpired && !isCampaignNotYetActive) {
+        return campaign.discount
+      }
     }
   }
   return 0
