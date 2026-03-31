@@ -11,8 +11,6 @@ import * as security from '../lib/insecurity'
 import { type Review } from '../data/types'
 import * as db from '../data/mongodb'
 
-const sleep = async (ms: number) => await new Promise(resolve => setTimeout(resolve, ms))
-
 export function likeProductReviews () {
   return async (req: Request, res: Response, next: NextFunction) => {
     const id = req.body.id
@@ -32,29 +30,18 @@ export function likeProductReviews () {
         return res.status(403).json({ error: 'Not allowed' })
       }
 
-      await db.reviewsCollection.update(
+      const result = await db.reviewsCollection.update(
         { _id: id },
-        { $inc: { likesCount: 1 } }
+        { $inc: { likesCount: 1 }, $push: { likedBy: user.data.email } }
       )
 
-      // Artificial wait for timing attack challenge
-      await sleep(150)
-      try {
-        const updatedReview: Review = await db.reviewsCollection.findOne({ _id: id })
-        const updatedLikedBy = updatedReview.likedBy
-        updatedLikedBy.push(user.data.email)
-
-        const count = updatedLikedBy.filter(email => email === user.data.email).length
+      const updatedReview: Review = await db.reviewsCollection.findOne({ _id: id })
+      if (updatedReview) {
+        const count = updatedReview.likedBy.filter((email: string) => email === user.data.email).length
         challengeUtils.solveIf(challenges.timingAttackChallenge, () => count > 2)
-
-        const result = await db.reviewsCollection.update(
-          { _id: id },
-          { $set: { likedBy: updatedLikedBy } }
-        )
-        res.json(result)
-      } catch (err) {
-        res.status(500).json(err)
       }
+
+      res.json(result)
     } catch (err) {
       res.status(400).json({ error: 'Wrong Params' })
     }
