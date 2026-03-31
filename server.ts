@@ -620,7 +620,7 @@ restoreOverwrittenFilesWithOriginals().then(() => {
   app.put('/rest/wallet/balance', security.appendUserId(), addWalletBalance())
   app.get('/rest/deluxe-membership', deluxeMembershipStatus())
   app.post('/rest/deluxe-membership', security.appendUserId(), upgradeToDeluxe())
-  app.get('/rest/memories', getMemories())
+  app.get('/rest/memories', security.isAuthorized(), getMemories())
   app.get('/rest/chatbot/status', chatbot.status())
   app.post('/rest/chatbot/respond', chatbot.process())
   /* NoSQL API endpoints */
