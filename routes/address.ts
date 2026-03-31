@@ -34,3 +34,19 @@ export function delAddressById () {
     }
   }
 }
+
+export function updateAddressById () {
+  return async (req: Request, res: Response) => {
+    const address = await AddressModel.findOne({ where: { id: req.params.id, UserId: req.body.UserId } })
+    if (address != null) {
+      const updatedAddress = await AddressModel.update(
+        { fullName: req.body.fullName, mobileNum: req.body.mobileNum, zipCode: req.body.zipCode, streetAddress: req.body.streetAddress, city: req.body.city, state: req.body.state, country: req.body.country },
+        { where: { id: req.params.id, UserId: req.body.UserId }, returning: true }
+      )
+      const result = await AddressModel.findOne({ where: { id: req.params.id, UserId: req.body.UserId } })
+      res.status(200).json({ status: 'success', data: result })
+    } else {
+      res.status(400).json({ status: 'error', data: 'Malicious activity detected.' })
+    }
+  }
+}
